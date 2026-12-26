@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Recent data breaches, and what to do about each one, in plain language.">
+  <title>Breach Watch</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="alternate" type="application/rss+xml" title="Breach Watch" href="feed.xml">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#results" data-i18n="skip">Skip to the list</a>
+
+  <header class="page-header">
+    <div class="title-row">
+      <h1>Breach Watch</h1>
+      <div class="language" role="group" aria-label="Language / Langue">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="fr" lang="fr" aria-pressed="false">Français</button>
+      </div>
+    </div>
+    <p class="intro" data-i18n="intro">Recent data breaches, and what to do about each one.</p>
+    <p class="notice" data-i18n="notice">This list is not complete. If a service is not listed here, that does not mean your data is safe.</p>
+    <noscript><p class="notice">This page needs JavaScript to show the list. / Cette page a besoin de JavaScript pour afficher la liste.</p></noscript>
+  </header>
+
+  <main class="layout">
+    <div class="controls">
+      <details class="panel" open>
+        <summary data-i18n="servicesTitle">My services</summary>
+        <p id="service-help" data-i18n="servicesHelp">Add the services you use to spot them in the list. Your choices stay in this browser and are never sent anywhere.</p>
+        <label for="service-input" data-i18n="servicesLabel">Service name</label>
+        <div class="input-row">
+          <input id="service-input" list="service-names" maxlength="100" autocomplete="off" aria-describedby="service-help">
+          <button id="service-add" type="button" data-i18n="servicesAdd">Add</button>
+        </div>
+        <datalist id="service-names"></datalist>
+        <p id="storage-warning" class="notice" data-i18n="storageWarning" hidden>Your browser blocks storage, so your services will be forgotten when you close this page.</p>
+        <ul id="service-list" class="service-list"></ul>
+        <label class="checkbox">
+          <input id="only-mine" type="checkbox">
+          <span data-i18n="onlyMine">Show only my services</span>
+        </label>
+      </details>
+
+      <details class="panel" open>
+        <summary data-i18n="filtersTitle">Filters</summary>
+        <label for="filter-type" data-i18n="typeLabel">Leaked data</label>
+        <select id="filter-type"></select>
+
+        <label for="filter-period" data-i18n="periodLabel">Added to the list</label>
+        <select id="filter-period">
+          <option value="" data-i18n="periodAll">Any time</option>
+          <option value="30" data-i18n="period30">Last 30 days</option>
+          <option value="365" data-i18n="period365">Last 12 months</option>
+          <option value="1825" data-i18n="period1825">Last 5 years</option>
+        </select>
+
+        <label for="filter-status" data-i18n="statusLabel">Status</label>
+        <select id="filter-status">
+          <option value="" data-i18n="statusAll">All</option>
+          <option value="confirmed" data-i18n="confirmed">Confirmed</option>
+          <option value="unconfirmed" data-i18n="unconfirmed">Unconfirmed</option>
+        </select>
+
+        <button id="reset" type="button" class="secondary" data-i18n="reset">Clear search and filters</button>
+      </details>
+    </div>
+
+    <section class="results" aria-labelledby="results">
+      <div class="search" role="search">
+        <label for="search" data-i18n="searchLabel">Search by company or website</label>
+        <input id="search" type="search" autocomplete="off">
+      </div>
+      <h2 id="results" tabindex="-1" data-i18n="resultsTitle">Breaches, most recently added first</h2>
+      <p id="result-count" role="status" data-i18n="loading">Loading the list…</p>
+      <div id="cards"></div>
+      <nav id="pagination" class="pagination" aria-label="Pages" data-i18n-label="pages" hidden>
+        <button id="previous" type="button" class="secondary" data-i18n="previous">Previous</button>
+        <span id="page-number"></span>
+        <button id="next" type="button" class="secondary" data-i18n="next">Next</button>
+      </nav>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <p>
+      <span data-i18n="attribution">Breach data and descriptions come from</span>
+      <a href="https://haveibeenpwned.com/">Have I Been Pwned</a>,
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      <span data-i18n="attributionChanges">Formatting was removed from the descriptions, and some incidents were added by hand.</span>
+    </p>
+    <p data-i18n="datesNote">The incident date is when the breach happened, and can be approximate. The date added is when it was published in the list, often much later.</p>
+    <p data-i18n="privacy">This site has no tracking, no cookies and no accounts.</p>
+    <p><span id="updated"></span> <a href="feed.xml" data-i18n="feed">RSS feed</a></p>
+  </footer>
+</body>
+</html>

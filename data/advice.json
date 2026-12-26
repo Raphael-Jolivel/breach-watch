@@ -1,0 +1,79 @@
+{
+  "rules": [
+    {
+      "id": "passwords",
+      "contact": false,
+      "types": ["Passwords", "Historical passwords", "Password hints", "Auth tokens", "PINs"],
+      "en": "Change your password for this service now. If you used the same password anywhere else, change it there too, starting with your email account. Then turn on two-step verification.",
+      "fr": "Changez tout de suite votre mot de passe pour ce service. Si vous utilisiez le même ailleurs, changez-le aussi, en commençant par votre messagerie. Activez ensuite la double authentification."
+    },
+    {
+      "id": "payment-cards",
+      "contact": false,
+      "types": ["Credit cards", "Bank card numbers", "Credit card CVV", "Partial credit card data"],
+      "en": "Check your card statements for payments you do not recognise. If your full card number may have leaked, ask your bank to block and replace the card.",
+      "fr": "Vérifiez vos relevés de carte pour repérer tout paiement inconnu. Si votre numéro de carte complet a pu fuiter, demandez à votre banque de faire opposition et de remplacer la carte."
+    },
+    {
+      "id": "bank-accounts",
+      "contact": false,
+      "types": ["Bank account numbers"],
+      "en": "Watch your bank account for direct debits you did not approve, and dispute them with your bank. Never share a code with someone who calls you and says they are your bank.",
+      "fr": "Surveillez votre compte bancaire : contestez auprès de votre banque tout prélèvement que vous n'avez pas autorisé. Ne donnez jamais un code à une personne qui vous appelle en se disant de votre banque."
+    },
+    {
+      "id": "security-questions",
+      "contact": false,
+      "types": ["Security questions and answers", "Mothers maiden names"],
+      "en": "Change your security questions and answers here and on any site where you gave the same answers. You can use made-up answers and keep them in a password manager.",
+      "fr": "Changez vos questions et réponses de sécurité ici et sur tous les sites où vous avez donné les mêmes réponses. Vous pouvez inventer les réponses et les garder dans un gestionnaire de mots de passe."
+    },
+    {
+      "id": "government-ids",
+      "contact": false,
+      "types": ["Government issued IDs", "Partial government issued IDs", "Passport numbers", "Social security numbers", "Driver's licenses"],
+      "en": "Someone could use your ID details to pretend to be you. Watch for loans, contracts or letters you did not ask for. If you see any, report it to the police and to the office that issued the document.",
+      "fr": "Quelqu'un pourrait utiliser votre pièce d'identité pour se faire passer pour vous. Soyez attentif aux crédits, contrats ou courriers que vous n'avez pas demandés. En cas de doute, portez plainte et prévenez l'organisme qui a délivré le document."
+    },
+    {
+      "id": "email-addresses",
+      "contact": true,
+      "types": ["Email addresses", "Recovery email addresses"],
+      "en": "Expect more spam and fake emails. Do not click links in unexpected messages. Protect your email account with its own password and two-step verification.",
+      "fr": "Attendez-vous à recevoir plus de spam et de faux e-mails. Ne cliquez pas sur les liens des messages inattendus. Protégez votre messagerie avec un mot de passe unique et la double authentification."
+    },
+    {
+      "id": "phone-numbers",
+      "contact": true,
+      "types": ["Phone numbers", "Partial phone numbers"],
+      "en": "Be careful with unexpected calls and texts. Never give a code or a password by phone. If your phone suddenly loses its network, contact your operator: your number may have been hijacked.",
+      "fr": "Méfiez-vous des appels et SMS inattendus. Ne donnez jamais un code ou un mot de passe par téléphone. Si votre téléphone perd soudain le réseau, contactez votre opérateur : votre numéro a peut-être été détourné."
+    },
+    {
+      "id": "physical-addresses",
+      "contact": true,
+      "types": ["Physical addresses"],
+      "en": "Be careful with unexpected letters, parcels, delivery messages or visits, even if they show your correct name and address.",
+      "fr": "Méfiez-vous des courriers, colis, messages de livraison ou visites inattendus, même s'ils mentionnent vos vrais nom et adresse."
+    },
+    {
+      "id": "birth-dates",
+      "contact": false,
+      "types": ["Dates of birth", "Partial dates of birth"],
+      "en": "Do not accept your date of birth as proof that a caller is genuine. If you use it in a password or PIN, change that password or PIN.",
+      "fr": "Si un interlocuteur connaît votre date de naissance, cela ne prouve pas qu'il est honnête. Si elle figure dans un mot de passe ou un code, changez-le."
+    }
+  ],
+  "fallback": {
+    "en": "Other personal details leaked too. They can make a scam sound convincing, so check who is really contacting you before you reply or pay.",
+    "fr": "D'autres informations personnelles ont aussi fuité. Elles peuvent rendre une arnaque crédible : vérifiez qui vous contacte vraiment avant de répondre ou de payer."
+  },
+  "malware": {
+    "en": "This data was taken by malicious software on people's own devices. Run a full antivirus scan first, then change your passwords from a device you trust.",
+    "fr": "Ces données ont été volées par un logiciel malveillant sur les appareils des victimes. Lancez d'abord une analyse antivirus complète, puis changez vos mots de passe depuis un appareil sûr."
+  },
+  "phishing": {
+    "en": "Beware of messages that claim to come from {name}. Do not use their links: type the official address yourself.",
+    "fr": "Méfiez-vous des messages qui prétendent venir de {name}. N'utilisez pas leurs liens : tapez vous-même l'adresse officielle."
+  }
+}

@@ -1,0 +1,17 @@
+# Made-up incident, used only by the tests.
+incidents:
+  - id: sample-clinic-2026
+    title: Sample Clinic
+    domain: clinic.example
+    incident_date: 2026-02-01
+    added_date: 2026-02-10
+    affected: 1200
+    data_types:
+      - Phone numbers
+      - Government issued IDs
+    status: confirmed
+    summary:
+      en: "A made-up incident used by the tests."
+      fr: "Un incident inventé, utilisé par les tests."
+    sources:
+      - https://example.com/statement

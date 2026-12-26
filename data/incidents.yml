@@ -1,0 +1,29 @@
+# Incidents added by hand, mainly French ones that Have I Been Pwned does not list.
+#
+# Rules:
+#   - Only add real incidents, confirmed by at least one source you have read.
+#   - Never link to stolen data, only to articles or official statements.
+#   - Use the same English data type names as Have I Been Pwned (see data/advice.json),
+#     so that the filters and the advice work.
+#
+# To add an incident, replace the [] on the last line with entries that look like
+# this one (remove the "# " at the start of each line):
+#
+# incidents:
+#   - id: example-company-2026            # unique: lowercase letters, digits and dashes
+#     title: Example Company
+#     domain: example.com
+#     incident_date: 2026-01-10           # when it happened (YYYY-MM-DD)
+#     added_date: 2026-01-15              # when you add it here (YYYY-MM-DD)
+#     affected: 12000                     # optional: number of people, no spaces
+#     data_types:
+#       - Email addresses
+#       - Phone numbers
+#     status: confirmed                   # confirmed or unconfirmed
+#     summary:
+#       en: "One or two sentences in English."
+#       fr: "Une ou deux phrases en français."
+#     sources:                            # at least one, https only
+#       - https://example.com/statement
+
+incidents: []
