@@ -68,6 +68,10 @@
     "en": "Other personal details leaked too. They can make a scam sound convincing, so check who is really contacting you before you reply or pay.",
     "fr": "D'autres informations personnelles ont aussi fuité. Elles peuvent rendre une arnaque crédible : vérifiez qui vous contacte vraiment avant de répondre ou de payer."
   },
+  "unlisted": {
+    "en": "Read the description above to see which data leaked. If it says passwords leaked, change yours here and everywhere you used the same one. If it mentions bank or card details, check your accounts and call your bank.",
+    "fr": "Lisez la description ci-dessus pour savoir quelles données ont fuité. Si des mots de passe ont fuité, changez le vôtre ici et partout où vous utilisiez le même. Si elle parle de données bancaires, vérifiez vos comptes et appelez votre banque."
+  },
   "malware": {
     "en": "This data was taken by malicious software on people's own devices. Run a full antivirus scan first, then change your passwords from a device you trust.",
     "fr": "Ces données ont été volées par un logiciel malveillant sur les appareils des victimes. Lancez d'abord une analyse antivirus complète, puis changez vos mots de passe depuis un appareil sûr."

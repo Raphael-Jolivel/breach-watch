@@ -12,7 +12,7 @@ to steal.
 
 ## Where untrusted data comes in
 
-- The Have I Been Pwned list, downloaded by the build script
+- The Have I Been Pwned and Incident Details lists, downloaded by the build script
 - Incidents proposed by other people in pull requests
 - Text typed by the visitor, and what is saved in `localStorage`
 - GitHub Actions and Python packages written by others
@@ -32,7 +32,7 @@ to steal.
 
 ## What remains possible
 
-- **False information at the source.** We trust Have I Been Pwned for the facts, and
+- **False information at the source.** We trust Have I Been Pwned and Incident Details for the facts, and
   incidents added by hand depend on a careful review.
 - **A dangerous destination.** An `https` link can still lead to a site that was hacked later.
 - **A shared computer.** Other users of the same browser profile can see "My services".

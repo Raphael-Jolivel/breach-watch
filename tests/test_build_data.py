@@ -1,4 +1,4 @@
-"""Tests for scripts/build_data.py. They only use local samples, never the real API.
+"""Tests for scripts/build_data.py. They only use local samples, never the real APIs.
 
 Run them with: python -m unittest discover tests
 """
@@ -23,12 +23,17 @@ import build_data as bd  # noqa: E402  (needs the path above)
 
 FIXTURES = ROOT / "tests" / "fixtures"
 HIBP = json.loads((FIXTURES / "hibp_sample.json").read_text("utf-8"))
+DETAILS = json.loads((FIXTURES / "details_sample.json").read_text("utf-8"))
 INCIDENTS = (FIXTURES / "incidents_sample.yml").read_text("utf-8")
 ADVICE = json.loads((ROOT / "data" / "advice.json").read_text("utf-8"))
 
 
 def load_sample():
     return {breach["id"]: breach for breach in bd.load_hibp(HIBP, min_breaches=1)}
+
+
+def load_details_sample():
+    return bd.load_details(DETAILS["en"], DETAILS["fr"], min_incidents=1)
 
 
 def changed_incident(**changes):
@@ -97,6 +102,78 @@ class HibpTests(unittest.TestCase):
         self.assertEqual(warnings.getvalue().count("warning: skipped"), 2)
 
 
+class IncidentDetailsTests(unittest.TestCase):
+    def test_conversion(self):
+        incident = load_details_sample()[0]
+        self.assertEqual(incident["id"], "INC-2026-00001")
+        self.assertEqual(incident["added_date"], "2026-02-20")
+        self.assertIsNone(incident["incident_date"])
+        self.assertEqual(incident["data_types"], [])  # never guessed from the summary
+        self.assertIn("inventé", incident["summary"]["fr"])
+
+    def test_status_and_missing_translation(self):
+        bakery = load_details_sample()[2]
+        self.assertEqual(bakery["status"], "unconfirmed")
+        self.assertEqual(set(bakery["summary"]), {"en"})
+
+    def test_bad_entries_are_skipped(self):
+        good = DETAILS["en"][0]
+        bad = [{**good, "id": "INC-2026-00008", "confidence": "claimed"},
+               {**good, "id": "INC-2026-00009", "url": "http://example.com"},
+               {**good, "id": "<script>"}]
+        with contextlib.redirect_stderr(io.StringIO()):
+            incidents = bd.load_details([good] + bad, [], min_incidents=1)
+        self.assertEqual([incident["id"] for incident in incidents], ["INC-2026-00001"])
+
+    def test_html_is_removed(self):
+        raw = {**DETAILS["en"][0], "summary": "Hi<script>alert(1)</script> <b>you</b>"}
+        [incident] = bd.load_details([raw], [], min_incidents=1)
+        self.assertEqual(incident["summary"]["en"], "Hi you")
+
+    def test_small_or_changed_answers_are_refused(self):
+        for english in ([], DETAILS["en"], [None], None):
+            with self.subTest(english=type(english)), self.assertRaises(bd.BuildError), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                bd.load_details(english, [])
+
+    def test_every_page_is_downloaded(self):
+        pages = [{"total": 201, "items": ["a"]}, {"total": 201, "items": ["b"]}]
+        empty = {"total": 0, "items": []}
+        with mock.patch.object(bd, "fetch_json", side_effect=pages + [empty] * 3) as fetch, \
+                mock.patch.object(bd.time, "sleep"):
+            self.assertEqual(bd.fetch_details("fr"), ["a", "b"])
+        self.assertIn("offset=200", fetch.call_args_list[1].args[0])
+        self.assertTrue(all("lang=fr" in call.args[0] for call in fetch.call_args_list))
+
+    def test_changed_answers_stop_the_build(self):
+        for answer in ({"error": "oops"}, {"total": 50_000, "items": []}):
+            with self.subTest(answer), self.assertRaises(bd.BuildError), \
+                    mock.patch.object(bd, "fetch_json", return_value=answer):
+                bd.fetch_details("en")
+
+
+class DuplicateTests(unittest.TestCase):
+    def ids_after_removal(self, **changes):
+        shop = {**load_details_sample()[1], **changes}
+        hibp = bd.load_hibp(HIBP, min_breaches=1)
+        return [breach["id"] for breach in bd.remove_duplicates([shop], hibp)]
+
+    def test_company_key(self):
+        self.assertEqual(bd.company_key("DoorDash (2026)"), "doordash")
+        self.assertEqual(bd.company_key("Nestlé"), "nestle")
+        self.assertEqual(bd.company_key("E.Leclerc"), "eleclerc")
+
+    def test_same_company_and_close_dates(self):
+        self.assertEqual(self.ids_after_removal(), [])
+
+    def test_domain_also_identifies_the_company(self):
+        self.assertEqual(self.ids_after_removal(name="Shop"), [])  # shop.example
+
+    def test_other_dates_or_companies_are_kept(self):
+        self.assertEqual(self.ids_after_removal(added_date="2026-12-01"), ["INC-2026-00002"])
+        self.assertEqual(self.ids_after_removal(name="Other Shop"), ["INC-2026-00002"])
+
+
 class IncidentTests(unittest.TestCase):
     def test_valid_incident(self):
         [incident] = bd.load_incidents(INCIDENTS)
@@ -136,20 +213,22 @@ class IncidentTests(unittest.TestCase):
 
 class MergeTests(unittest.TestCase):
     def test_newest_added_first(self):
-        merged = bd.merge(bd.load_hibp(HIBP, min_breaches=1), bd.load_incidents(INCIDENTS))
+        merged = bd.merge(bd.load_hibp(HIBP, min_breaches=1), load_details_sample(),
+                          bd.load_incidents(INCIDENTS))
         self.assertEqual([breach["id"] for breach in merged], [
-            "hibp-SampleForum", "manual-sample-clinic-2026", "hibp-SampleMalware",
+            "hibp-SampleForum", "INC-2026-00003", "INC-2026-00001", "manual-sample-clinic-2026", "hibp-SampleMalware",
             "hibp-SampleStealerLogs", "hibp-SampleShop"])
 
     def test_duplicate_ids_stop_the_build(self):
         incidents = bd.load_incidents(INCIDENTS)
         with self.assertRaises(bd.BuildError):
-            bd.merge([], incidents + incidents)
+            bd.merge([], [], incidents + incidents)
 
 
 class AdviceTests(unittest.TestCase):
     def advice_for(self, *types, **changes):
-        breach = {"data_types": list(types), "labels": [], "domain": "shop.example", **changes}
+        breach = {"data_types": list(types), "labels": [], "domain": "shop.example",
+                  "origin": "hibp", **changes}
         return bd.add_advice(breach, ADVICE)
 
     def test_most_urgent_first(self):
@@ -173,6 +252,11 @@ class AdviceTests(unittest.TestCase):
         self.assertEqual(self.advice_for("Shoe sizes", "Passwords")["advice"],
                          ["passwords", "fallback"])
 
+    def test_no_type_list_gets_its_own_advice(self):
+        breach = self.advice_for(domain="", origin="incident-details")
+        self.assertEqual(breach["advice"], ["unlisted"])
+        self.assertTrue(breach["phishing_warning"])
+
     def test_malware_advice_comes_first(self):
         breach = self.advice_for("Passwords", labels=["stealer-log"])
         self.assertEqual(breach["advice"], ["malware", "passwords"])
@@ -185,7 +269,8 @@ class AdviceTests(unittest.TestCase):
             self.advice_for("Email addresses", labels=["malware"])["phishing_warning"])
 
     def test_all_advice_has_both_languages(self):
-        texts = ADVICE["rules"] + [ADVICE["fallback"], ADVICE["malware"], ADVICE["phishing"]]
+        texts = ADVICE["rules"] + [
+            ADVICE[name] for name in ("fallback", "unlisted", "malware", "phishing")]
         for text in texts:
             self.assertTrue(text["en"] and text["fr"])
         for language in ("en", "fr"):
@@ -193,6 +278,10 @@ class AdviceTests(unittest.TestCase):
 
 
 class FeedTests(unittest.TestCase):
+    def test_unknown_incident_date(self):
+        root = ET.fromstring(bd.build_feed(load_details_sample(), "https://site.example/"))
+        self.assertIn("Incident date: unknown.", root.findtext("./channel/item/description"))
+
     def test_feed_is_limited_and_escaped(self):
         breach = {**bd.load_hibp(HIBP, min_breaches=1)[0], "name": "Fish & <Chips>"}
         root = ET.fromstring(bd.build_feed([breach] * 60, "https://site.example/"))
@@ -216,10 +305,10 @@ class FailureTests(unittest.TestCase):
         failure = urllib.error.URLError("no network")
         with mock.patch.object(bd.urllib.request, "urlopen", side_effect=failure):
             with self.assertRaises(bd.BuildError):
-                bd.fetch_hibp()
+                bd.fetch_json(bd.HIBP_URL)
 
     def test_failed_build_exits_with_an_error_and_writes_nothing(self):
-        with mock.patch.object(bd, "fetch_hibp", side_effect=bd.BuildError("no network")), \
+        with mock.patch.object(bd, "fetch_json", side_effect=bd.BuildError("no network")), \
                 mock.patch.object(bd, "write_site") as write_site, \
                 mock.patch.object(sys, "argv", ["build_data.py"]):
             with self.assertRaises(SystemExit) as stopped:

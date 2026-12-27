@@ -2,9 +2,10 @@
 
 Steps:
   1. Download the public breach list from Have I Been Pwned (HIBP).
-  2. Read the incidents added by hand in data/incidents.yml.
-  3. Check and clean both, then merge them, newest first.
-  4. Copy site/ to _site/ and write breaches.json, advice.json and feed.xml in it.
+  2. Download the last 12 months of incidents from Incident Details.
+  3. Read the incidents added by hand in data/incidents.yml.
+  4. Check and clean everything, remove duplicates, then merge, newest first.
+  5. Copy site/ to _site/ and write breaches.json, advice.json and feed.xml in it.
 
 If anything looks wrong, the script stops with an error before writing anything.
 The deployment then fails, and the previous version of the site stays online.
@@ -16,13 +17,15 @@ import os
 import re
 import shutil
 import sys
+import time
+import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import format_datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 import yaml
 
@@ -30,6 +33,12 @@ ROOT = Path(__file__).resolve().parent.parent
 HIBP_URL = "https://haveibeenpwned.com/api/v3/breaches"
 HIBP_PAGE = "https://haveibeenpwned.com/Breach/"
 MIN_BREACHES = 800  # HIBP listed 1,065 breaches in December 2026
+DETAILS_URL = "https://www.incidentdetails.com/api/v1/incidents"
+DETAILS_PERIOD = timedelta(days=365)
+DETAILS_PAGE_SIZE = 200  # the most the API accepts
+MIN_DETAILS = 500  # about 1,700 incidents in December 2026
+MAX_DETAILS = 10_000  # per query; more means the filters no longer work
+DUPLICATE_PERIOD = timedelta(days=90)
 MAX_DOWNLOAD_BYTES = 20_000_000
 FEED_SIZE = 50
 
@@ -119,27 +128,27 @@ def clean_types(value):
     return [required_text(item, "data type") for item in value]
 
 
-# --- Have I Been Pwned --------------------------------------------------------
+# --- Download -----------------------------------------------------------------
 
 
 def user_agent():
-    """Tell HIBP which project is calling, as its documentation asks."""
+    """Tell the source which project is calling, as HIBP's documentation asks."""
     repository = os.environ.get("GITHUB_REPOSITORY")  # set by GitHub Actions
     link = f" (+https://github.com/{repository})" if repository else ""
     return f"breach-watch/1.0{link}"
 
 
-def fetch_hibp():
-    request = urllib.request.Request(HIBP_URL, headers={"User-Agent": user_agent()})
+def fetch_json(url):
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent()})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             if not is_https_url(response.geturl()):
-                raise BuildError("Have I Been Pwned redirected to an insecure address")
+                raise BuildError(f"{url} redirected to an insecure address")
             body = response.read(MAX_DOWNLOAD_BYTES + 1)
     except OSError as error:  # network errors, timeouts and HTTP error codes
-        raise BuildError(f"could not download the HIBP list: {error}") from error
+        raise BuildError(f"could not download {url}: {error}") from error
     if len(body) > MAX_DOWNLOAD_BYTES:
-        raise BuildError("the HIBP list is far bigger than expected")
+        raise BuildError(f"the answer from {url} is far bigger than expected")
     return parse_json(body)
 
 
@@ -147,7 +156,10 @@ def parse_json(body):
     try:
         return json.loads(body)
     except ValueError as error:
-        raise BuildError(f"the HIBP list is not valid JSON: {error}") from error
+        raise BuildError(f"a source did not answer with valid JSON: {error}") from error
+
+
+# --- Have I Been Pwned --------------------------------------------------------
 
 
 def is_excluded(raw):
@@ -201,6 +213,91 @@ def load_hibp(raw_list, min_breaches=MIN_BREACHES):
             f"only {len(breaches)} valid HIBP breaches, expected at least {min_breaches}"
         )
     return breaches
+
+
+# --- Incident Details ---------------------------------------------------------
+
+
+def fetch_details(language):
+    """Download every page of recent data incidents, in one language.
+
+    We never ask for "claimed" incidents, which only the attackers talk about.
+    """
+    since = (date.today() - DETAILS_PERIOD).isoformat()
+    items = []
+    for confidence in ("confirmed", "reported"):
+        for impact in ("data-theft", "exposure"):
+            offset, total = 0, 1
+            while offset < total:
+                query = urlencode({
+                    "since": since, "confidence": confidence, "impact": impact,
+                    "lang": language, "limit": DETAILS_PAGE_SIZE, "offset": offset,
+                })
+                page = fetch_json(f"{DETAILS_URL}?{query}")
+                try:
+                    total = page["total"]
+                    items.extend(page["items"])
+                    offset += DETAILS_PAGE_SIZE
+                    if total > MAX_DETAILS:
+                        raise BuildError("Incident Details returned far too many incidents")
+                except (KeyError, TypeError) as error:
+                    raise BuildError("Incident Details changed its format") from error
+                time.sleep(0.2)  # be gentle with a free service
+    return items
+
+
+def convert_details(raw, french):
+    """Turn one Incident Details record into our own format.
+
+    The source does not list the types of data. We leave the list empty rather
+    than guess it: summaries also name data that did NOT leak.
+    """
+    if not re.fullmatch(r"INC-\d{4}-\d+", raw["id"]):
+        raise ValueError(f"unexpected id: {raw['id']!r}")
+    # The API ignores filters it does not understand, so check the answer too.
+    if raw["confidence"] not in ("confirmed", "reported"):
+        raise ValueError(f"{raw['id']} is only a claim")
+    if not is_https_url(raw["url"]):
+        raise ValueError(f"{raw['id']} has no https link")
+
+    texts = {"en": raw}
+    if french:
+        texts["fr"] = french
+    return {
+        "id": raw["id"],
+        "origin": "incident-details",
+        "name": required_text(raw["victim"], "victim"),
+        "headline": {lang: strip_html(text["title"]) for lang, text in texts.items()},
+        "domain": "",
+        "incident_date": None,  # the API only gives the date it became public
+        "added_date": clean_date(raw["disclosed"]),
+        "affected": None,
+        "data_types": [],
+        "status": "confirmed" if raw["confidence"] == "confirmed" else "unconfirmed",
+        "labels": [],
+        "summary": {lang: strip_html(text["summary"]) for lang, text in texts.items()},
+        "sources": [raw["url"]],
+    }
+
+
+def load_details(english, french, min_incidents=MIN_DETAILS):
+    incidents = {}  # by id, because a record can move to the next page meanwhile
+    try:
+        french_by_id = {raw["id"]: raw for raw in french}
+        for raw in english:
+            try:
+                incidents[raw["id"]] = convert_details(raw, french_by_id.get(raw["id"]))
+            except (KeyError, TypeError, ValueError) as error:
+                print(f"warning: skipped an Incident Details entry: {error!r}",
+                      file=sys.stderr)
+    except (KeyError, TypeError) as error:
+        raise BuildError("Incident Details changed its format") from error
+    if len(incidents) < min_incidents:
+        raise BuildError(
+            f"only {len(incidents)} valid incidents from Incident Details, "
+            f"expected at least {min_incidents}"
+        )
+    return list(incidents.values())
 
 
 # --- Incidents added by hand --------------------------------------------------
@@ -269,9 +366,39 @@ def load_incidents(text):
 # --- Merge and advice ---------------------------------------------------------
 
 
-def merge(hibp, incidents):
-    """Put both lists together, most recently added first."""
-    breaches = hibp + incidents
+def company_key(name):
+    """Simplify a name to compare it: "DoorDash (2026)" becomes "doordash"."""
+    without_notes = re.sub(r"\(.*?\)", "", name)
+    letters = unicodedata.normalize("NFKD", without_notes)  # splits é into e + accent
+    return "".join(c for c in letters if c.isalnum()).lower()
+
+
+def remove_duplicates(details, others):
+    """Drop the Incident Details entries that another source already covers.
+
+    Two entries are the same breach when the company is the same and the dates are
+    close. The other entry stays, because it lists the types of data. An older
+    breach of the same company is a different one, so both stay.
+    """
+    known_dates = {}
+    for breach in others:
+        site_name = breach["domain"].rpartition(".")[0]  # adobe.com gives adobe
+        for key in {company_key(breach["name"]), company_key(site_name)} - {""}:
+            dates = known_dates.setdefault(key, [])
+            dates += [breach["incident_date"], breach["added_date"]]
+
+    def is_duplicate(incident):
+        day = date.fromisoformat(incident["added_date"])
+        return any(abs(day - date.fromisoformat(other)) <= DUPLICATE_PERIOD
+                   for other in known_dates.get(company_key(incident["name"]), []))
+
+    return [incident for incident in details if not is_duplicate(incident)]
+
+
+def merge(hibp, details, incidents):
+    """Put the lists together, most recently added first."""
+    others = hibp + incidents
+    breaches = others + remove_duplicates(details, others)
     ids = [breach["id"] for breach in breaches]
     if len(ids) != len(set(ids)):
         raise BuildError("two entries have the same id")
@@ -294,11 +421,14 @@ def add_advice(breach, advice):
         ids.insert(0, "malware")
     if leaked - known_types:
         ids.append("fallback")
+    if not leaked:
+        ids.append("unlisted")  # the source does not say which types of data
 
-    # Malware lists and entries without a domain are not about one company, so
-    # there is no company name to warn about.
-    contact_leaked = any(rule["contact"] for rule in matching)
-    warn = contact_leaked and bool(breach["domain"]) and not from_malware
+    # Malware lists and HIBP entries without a domain are not about one company,
+    # so there is no company name to warn about.
+    about_company = bool(breach["domain"]) or breach["origin"] == "incident-details"
+    contact_leaked = not leaked or any(rule["contact"] for rule in matching)
+    warn = contact_leaked and about_company and not from_malware
     return {**breach, "advice": ids, "phishing_warning": warn}
 
 
@@ -313,7 +443,8 @@ def build_feed(breaches, site_url):
     ET.SubElement(channel, "link").text = site_url
     ET.SubElement(channel, "description").text = (
         "Recently added data breaches. Data from Have I Been Pwned "
-        "(haveibeenpwned.com), CC BY 4.0, and incidents added by hand."
+        "(haveibeenpwned.com) and Incident Details (incidentdetails.com), both "
+        "CC BY 4.0, and incidents added by hand."
     )
     for breach in breaches[:FEED_SIZE]:
         added = datetime.fromisoformat(breach["added_date"]).replace(tzinfo=timezone.utc)
@@ -324,7 +455,7 @@ def build_feed(breaches, site_url):
         ET.SubElement(item, "guid", isPermaLink="false").text = breach["id"]
         ET.SubElement(item, "pubDate").text = format_datetime(added, usegmt=True)
         ET.SubElement(item, "description").text = (
-            f"Incident date: {breach['incident_date']}. "
+            f"Incident date: {breach['incident_date'] or 'unknown'}. "
             f"Date added: {breach['added_date']}. {breach['summary']['en']}"
         )
     ET.indent(rss)
@@ -349,20 +480,23 @@ def write_json(path, content):
 def main():
     parser = argparse.ArgumentParser(description="Build the website into _site/")
     parser.add_argument("--sample", action="store_true",
-                        help="use the small local test sample instead of the real API")
+                        help="use the small local test samples instead of the real APIs")
     parser.add_argument("--site-url", default="http://localhost:8000/",
                         help="public address of the site, used in the RSS feed")
     args = parser.parse_args()
 
     try:
         if args.sample:
-            sample = ROOT / "tests" / "fixtures" / "hibp_sample.json"
-            hibp = load_hibp(parse_json(sample.read_bytes()), min_breaches=1)
+            samples = ROOT / "tests" / "fixtures"
+            hibp = load_hibp(parse_json((samples / "hibp_sample.json").read_bytes()), 1)
+            raw = parse_json((samples / "details_sample.json").read_bytes())
+            details = load_details(raw["en"], raw["fr"], 1)
         else:
-            hibp = load_hibp(fetch_hibp())
+            hibp = load_hibp(fetch_json(HIBP_URL))
+            details = load_details(fetch_details("en"), fetch_details("fr"))
         incidents = load_incidents((ROOT / "data" / "incidents.yml").read_text("utf-8"))
         advice = json.loads((ROOT / "data" / "advice.json").read_text("utf-8"))
-        breaches = [add_advice(breach, advice) for breach in merge(hibp, incidents)]
+        breaches = [add_advice(breach, advice) for breach in merge(hibp, details, incidents)]
         feed = build_feed(breaches, args.site_url)
         # Everything is ready and valid: only now do we write files.
         write_site(ROOT / "_site", breaches, advice, feed)

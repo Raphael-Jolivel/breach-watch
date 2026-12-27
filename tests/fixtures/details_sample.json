@@ -1,0 +1,131 @@
+{
+  "en": [
+    {
+      "id": "INC-2026-00001",
+      "url": "https://www.incidentdetails.com/en/incident/inc-2026-00001",
+      "title": "Sample Store: made-up loyalty data exposed",
+      "summary": "A made-up incident used by the tests. Names leaked; passwords did not.",
+      "disclosed": "2026-02-20",
+      "published": "2026-02-20T08:00:00Z",
+      "updated": "2026-02-20T08:00:00Z",
+      "victim": "Sample Parent Company",
+      "actors": [],
+      "sectors": [
+        "retail"
+      ],
+      "countries": [
+        "FR"
+      ],
+      "vector": "unknown",
+      "impact": "exposure",
+      "motive": "unknown",
+      "confidence": "confirmed",
+      "severity": {
+        "score": 1.2,
+        "level": "low"
+      }
+    },
+    {
+      "id": "INC-2026-00002",
+      "url": "https://www.incidentdetails.com/en/incident/inc-2026-00002",
+      "title": "Sample Shop: same breach as in the other sample",
+      "summary": "A made-up duplicate used by the tests.",
+      "disclosed": "2026-01-20",
+      "published": "2026-01-20T08:00:00Z",
+      "updated": "2026-01-20T08:00:00Z",
+      "victim": "Sample Shop",
+      "actors": [],
+      "sectors": [
+        "retail"
+      ],
+      "countries": [
+        "FR"
+      ],
+      "vector": "unknown",
+      "impact": "exposure",
+      "motive": "unknown",
+      "confidence": "confirmed",
+      "severity": {
+        "score": 1.2,
+        "level": "low"
+      }
+    },
+    {
+      "id": "INC-2026-00003",
+      "url": "https://www.incidentdetails.com/en/incident/inc-2026-00003",
+      "title": "Sample Bakery: reported by the press",
+      "summary": "A made-up, unconfirmed incident used by the tests.",
+      "disclosed": "2026-02-25",
+      "published": "2026-02-25T08:00:00Z",
+      "updated": "2026-02-25T08:00:00Z",
+      "victim": "Sample Bakery",
+      "actors": [],
+      "sectors": [
+        "retail"
+      ],
+      "countries": [
+        "FR"
+      ],
+      "vector": "unknown",
+      "impact": "exposure",
+      "motive": "unknown",
+      "confidence": "reported",
+      "severity": {
+        "score": 1.2,
+        "level": "low"
+      }
+    }
+  ],
+  "fr": [
+    {
+      "id": "INC-2026-00001",
+      "url": "https://www.incidentdetails.com/fr/incident/inc-2026-00001",
+      "title": "Sample Store : données de fidélité inventées exposées",
+      "summary": "Un incident inventé pour les tests. Les noms ont fuité, pas les mots de passe.",
+      "disclosed": "2026-02-20",
+      "published": "2026-02-20T08:00:00Z",
+      "updated": "2026-02-20T08:00:00Z",
+      "victim": "Sample Parent Company",
+      "actors": [],
+      "sectors": [
+        "retail"
+      ],
+      "countries": [
+        "FR"
+      ],
+      "vector": "unknown",
+      "impact": "exposure",
+      "motive": "unknown",
+      "confidence": "confirmed",
+      "severity": {
+        "score": 1.2,
+        "level": "low"
+      }
+    },
+    {
+      "id": "INC-2026-00002",
+      "url": "https://www.incidentdetails.com/fr/incident/inc-2026-00002",
+      "title": "Sample Shop : même fuite que dans l'autre exemple",
+      "summary": "Un doublon inventé pour les tests.",
+      "disclosed": "2026-01-20",
+      "published": "2026-01-20T08:00:00Z",
+      "updated": "2026-01-20T08:00:00Z",
+      "victim": "Sample Shop",
+      "actors": [],
+      "sectors": [
+        "retail"
+      ],
+      "countries": [
+        "FR"
+      ],
+      "vector": "unknown",
+      "impact": "exposure",
+      "motive": "unknown",
+      "confidence": "confirmed",
+      "severity": {
+        "score": 1.2,
+        "level": "low"
+      }
+    }
+  ]
+}

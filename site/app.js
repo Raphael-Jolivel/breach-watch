@@ -86,7 +86,7 @@ function normalise(text) {
 
 // --- Matching ----------------------------------------------------------------
 
-// A service matches when its whole words appear in the breach name or domain:
+// A service matches when its whole words appear in the breach name, domain or headline:
 // "Adobe" matches "Adobe" and "adobe.com", but "Ado" does not.
 function matchesService(breach, service) {
   const wanted = normalise(service.replace(/^(https?:\/\/)?(www\.)?/i, ""));
@@ -149,19 +149,27 @@ function createBadges(breach, mine) {
   return badges;
 }
 
+// The incident date and the number affected are left out when the source has none.
 function createFacts(breach) {
-  const affected = breach.affected === null ? t("unknown") : formatNumber(breach.affected);
+  const facts = createElement("dl", "facts");
+  if (breach.incident_date) {
+    facts.append(createFact(t("incidentDate"), formatDate(breach.incident_date)));
+  }
+  const addedLabel = breach.origin === "incident-details" ? "publicDate" : "addedDate";
+  facts.append(createFact(t(addedLabel), formatDate(breach.added_date)));
+
   const affectedLabel = breach.origin === "hibp" ? "affectedEmails" : "affectedPeople";
-  return createElement("dl", "facts",
-    createFact(t("incidentDate"), formatDate(breach.incident_date)),
-    createFact(t("addedDate"), formatDate(breach.added_date)),
-    createFact(t(affectedLabel), affected),
-    createFact(t("leakedData"), breach.data_types.map(typeName).join(", "), "wide"));
+  if (breach.affected !== null) {
+    facts.append(createFact(t(affectedLabel), formatNumber(breach.affected)));
+  }
+  const types = breach.data_types.map(typeName).join(", ") || t("seeDescription");
+  facts.append(createFact(t("leakedData"), types, "wide"));
+  return facts;
 }
 
 function adviceText(id) {
-  const { rules, fallback, malware } = state.advice;
-  const special = { fallback, malware };
+  const { rules, fallback, unlisted, malware } = state.advice;
+  const special = { fallback, unlisted, malware };
   const advice = special[id] ?? rules.find((rule) => rule.id === id);
   return advice[state.language];
 }
@@ -189,11 +197,23 @@ function createAdvice(breach) {
 function createSources(breach) {
   const paragraph = createElement("p", "sources", t("sources"));
   breach.sources.forEach((url, index) => {
-    const isHibp = breach.origin === "hibp" && index === 0;
-    const text = isHibp ? t("hibpSource") : new URL(url).hostname;
+    let text = new URL(url).hostname;
+    if (breach.origin === "hibp" && index === 0) text = "Have I Been Pwned";
+    if (breach.origin === "incident-details") text = `Incident Details, ${breach.id}`;
     paragraph.append(index === 0 ? " " : ", ", createLink(url, text));
   });
   return paragraph;
+}
+
+function createSummary(breach) {
+  // Have I Been Pwned descriptions only exist in English.
+  const language = breach.summary[state.language] ? state.language : "en";
+  const summary = createElement("div", "", createElement("p", "", breach.summary[language]));
+  if (breach.headline) {
+    summary.prepend(createElement("p", "headline", breach.headline[language]));
+  }
+  summary.lang = language;
+  return summary;
 }
 
 function createCard(breach) {
@@ -202,15 +222,10 @@ function createCard(breach) {
     createElement("h3", "", breach.name));
   if (breach.domain) card.append(createElement("p", "domain", breach.domain));
 
-  // Have I Been Pwned descriptions only exist in English.
-  const language = breach.summary[state.language] ? state.language : "en";
-  const summary = createElement("p", "", breach.summary[language]);
-  summary.lang = language;
-
   card.append(
     createBadges(breach, mine),
     createFacts(breach),
-    summary,
+    createSummary(breach),
     createAdvice(breach),
     createSources(breach));
   return card;
@@ -381,8 +396,11 @@ async function start() {
   try {
     const [data, advice] = await Promise.all([fetchJson("breaches.json"), fetchJson("advice.json")]);
     // Prepare the text used by the search and by "My services" once.
-    state.breaches = data.breaches.map((breach) =>
-      ({ ...breach, words: ` ${normalise(`${breach.name} ${breach.domain}`)} ` }));
+    // The headline helps too: Ikea's breach is listed under its parent company's name.
+    state.breaches = data.breaches.map((breach) => {
+      const text = `${breach.name} ${breach.domain} ${breach.headline?.en ?? ""}`;
+      return { ...breach, words: ` ${normalise(text)} ` };
+    });
     state.generated = data.generated;
     state.advice = advice;
   } catch (error) {

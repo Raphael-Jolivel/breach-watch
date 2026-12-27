@@ -15,21 +15,39 @@ French, what to do about each one. It is made for people who are not technical.
 ```mermaid
 flowchart LR
     hibp["Have I Been Pwned<br>public breach list"] --> script
+    details["Incident Details<br>last 12 months"] --> script
     yaml["data/incidents.yml<br>added by hand"] --> script
     advice["data/advice.json<br>what to do"] --> script
     pages["site/<br>HTML, CSS, JS"] --> script
-    script["scripts/build_data.py<br>check, clean, merge"] --> output["_site/"]
+    script["scripts/build_data.py<br>check, clean, merge,<br>remove duplicates"] --> output["_site/"]
     output --> deploy["GitHub Pages"]
     deploy --> browser["Visitor's browser"]
 ```
 
-Twice a day, GitHub Actions runs `scripts/build_data.py`. The script downloads the
-public list, removes entries that are fabricated, retired or spam lists, cleans the
+Twice a day, GitHub Actions runs `scripts/build_data.py`. The script downloads both
+public lists, removes entries that are fabricated, retired or spam lists, cleans the
 text, adds the advice and writes the complete website into `_site/`. That folder is
 generated, so it is never committed.
 
-If the download fails, or returns fewer than 800 breaches, the script stops with an
-error. Nothing is deployed and the previous version stays online.
+If a download fails, or a list is far too short (under 800 breaches from Have I Been
+Pwned or 500 from Incident Details), the script stops with an error. Nothing is deployed
+and the previous version stays online.
+
+### The two lists
+
+| | Have I Been Pwned | Incident Details |
+|---|---|---|
+| Used for | All its breaches | Data incidents of the last 12 months |
+| Types of leaked data | Listed, so the advice is specific | Not listed, so the advice is general |
+| Descriptions | English | English and French |
+| "Unconfirmed" means | Not verified by Have I Been Pwned | Reported by the press or researchers, not confirmed by the company or an authority |
+
+Incidents that only the attackers talk about ("claimed") are left out.
+
+**Duplicates:** an Incident Details entry is dropped when another source has the same
+company name (or website name) with a date less than 90 days apart. The Have I Been Pwned
+card stays, because it lists the types of data. An older breach of the same company is a
+different one, so it keeps its own card.
 
 | Path | Role |
 |---|---|
@@ -52,7 +70,7 @@ source .venv/bin/activate         # macOS and Linux
 python -m pip install -r requirements.txt
 
 python -m unittest discover tests      # run the tests (no network needed)
-python scripts/build_data.py           # build with the real list
+python scripts/build_data.py           # build with the real lists
 python -m http.server 8000 -d _site    # then open http://localhost:8000
 ```
 
@@ -95,6 +113,10 @@ choose **Enable workflow**. See the
 - Breach data and descriptions come from [Have I Been Pwned](https://haveibeenpwned.com/),
   under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: HTML is removed
   from the descriptions, some entries are left out, and advice is added.
+- Recent incidents and their summaries come from
+  [Incident Details](https://www.incidentdetails.com/), also under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each card links to the original
+  record and gives its ID. Changes: only some fields and incidents are kept, and advice is added.
 - The code is under the [MIT licence](LICENSE).
 
 ## Limitations
@@ -104,5 +126,9 @@ choose **Enable workflow**. See the
 - Have I Been Pwned counts email addresses, not people, and its incident dates can be
   approximate.
 - Its descriptions, and the rarest data types, are only in English.
+- Incident Details does not say which types of data leaked, so its cards never appear when
+  the list is filtered by data type. The script does not guess: summaries also name data
+  that did *not* leak.
+- A breach can appear twice if the two sources use different names for the company.
 - "My services" compares names. "Orange" also matches "Orange Romania", for example.
 - The advice is general and does not replace help from your bank or the police.
